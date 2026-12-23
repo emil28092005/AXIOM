@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+if [[ $# == 0 ]]; then
+    set -- --auto "$here/sample/matter/connected"
+fi
+exec "$here/run.sh" "$@"

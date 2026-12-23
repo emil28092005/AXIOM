@@ -1,0 +1,40 @@
+// Small Linux I/O adapter for the AnTT reference compiler (no std allocator).
+// Only the engine's fixed-length binary packets on stdin and stdout are accepted.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+mod kernel;
+use kernel::*;
+
+use os::{read, write};
+
+fn count(v: f64) -> usize {
+    let mut n = 0;
+    let mut x = v;
+    while x >= 1.0 && n <= 10000 {
+        n += 1;
+        x -= 1.0;
+    }
+    n
+}
+
+fn receive(bytes: &mut [u8; SIZE]) -> bool {
+    let mut i = 0;
+    while i < SIZE {
+        // i < SIZE and the kernel can fill at most the remaining suffix.
+        let n = unsafe { read(0, bytes.as_mut_ptr().add(i), SIZE - i) };
+        if n <= 0 { return false; }
+        i += n as usize;
+    }
+    true
+}
+
+fn send(bytes: &[u8; SIZE]) -> bool {
+    let mut i = 0;
+    while i < SIZE {
+        let n = unsafe { write(1, bytes.as_ptr().add(i), SIZE - i) };
+        if n <= 0 { return false; }
+        i += n as usize;
+    }
+    true
+}

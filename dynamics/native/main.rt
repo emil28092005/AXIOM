@@ -1,0 +1,36 @@
+// Persistent numerical worker, one fixed-size little-endian packet per call.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod verlet;
+use verlet::SIZE;
+const BYTES: usize = SIZE * 8;
+
+#[unconfined]
+fn main() -> u8 {
+    let mut bytes = [0u8; BYTES];
+    let mut state = [0.0; SIZE];
+    loop {
+        let mut pos = 0;
+        while pos < BYTES {
+            let n = unsafe { os::read(0, bytes.as_mut_ptr().add(pos), BYTES - pos) };
+            if n <= 0 {return 0;}
+            pos += n as usize;
+        }
+        for i in 0..SIZE {
+            let mut b = [0u8; 8];
+            for j in 0..8 { b[j] = bytes[8*i+j]; }
+            state[i] = f64::from_le_bytes(b);
+        }
+        verlet::integrate(&mut state);
+        for i in 0..SIZE {
+            let b = state[i].to_le_bytes();
+            for j in 0..8 { bytes[8*i+j] = b[j]; }
+        }
+        pos = 0;
+        while pos < BYTES {
+            let n = unsafe { os::write(1, bytes.as_ptr().add(pos), BYTES - pos) };
+            if n <= 0 {return 1;}
+            pos += n as usize;
+        }
+    }
+}

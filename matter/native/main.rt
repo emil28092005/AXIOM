@@ -1,0 +1,31 @@
+// Emit both force tables to stdout as little-endian binary64.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod potential;
+
+#[unconfined]
+fn main() -> u8 {
+    let mut bytes = [0u8; 2048];
+    let mut pos = 0;
+    for kind in 0..2 {
+        let mut s = 0.25;
+        for i in 0..potential::N {
+            let row = potential::radial(s, kind == 1);
+            s += potential::DS;
+            for k in 0..4 {
+                let b = row[k].to_le_bytes();
+                for j in 0..8 { bytes[pos] = b[j]; pos += 1; }
+            }
+            if pos == 2048 || i + 1 == potential::N {
+                let mut sent = 0;
+                while sent < pos {
+                    let n = unsafe { os::write(1, bytes.as_ptr().add(sent), pos - sent) };
+                    if n <= 0 { return 1; }
+                    sent += n as usize;
+                }
+                pos = 0;
+            }
+        }
+    }
+    0
+}

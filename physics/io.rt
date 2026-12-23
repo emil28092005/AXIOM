@@ -1,0 +1,7 @@
+// Minimal OS library for fixed-length Linux pipes.
+#[system_call = "read"]
+pub unsafe fn read(file: u32, buffer: *mut u8, size: usize) -> isize;
+
+#[system_call = "write"]
+pub unsafe fn write(file: u32, buffer: *const u8, size: usize) -> isize;
+

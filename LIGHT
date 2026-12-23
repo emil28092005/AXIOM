@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# A small interactive checkpoint. No background jobs and no precomputation.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+exec "$here/AXIOM" --light "$@"

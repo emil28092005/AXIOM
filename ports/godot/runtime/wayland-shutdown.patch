@@ -1,0 +1,95 @@
+--- a/platform/linuxbsd/wayland/wayland_thread.h
++++ b/platform/linuxbsd/wayland/wayland_thread.h
+@@ -657,6 +657,7 @@
+ private:
+ 	struct ThreadData {
+ 		SafeFlag thread_done;
++		int shutdown_fd = -1;
+ 		Mutex mutex;
+ 
+ 		struct wl_display *wl_display = nullptr;
+--- a/platform/linuxbsd/wayland/wayland_thread.cpp
++++ b/platform/linuxbsd/wayland/wayland_thread.cpp
+@@ -46,6 +46,9 @@
+ 
+ // For the actual polling thread.
+ #include <poll.h>
++#ifdef __linux__
++#include <sys/eventfd.h>
++#endif
+ 
+ // For shared memory buffer creation.
+ #include <fcntl.h>
+@@ -3821,9 +3824,11 @@
+ 	ERR_FAIL_NULL(data);
+ 	ERR_FAIL_NULL(data->wl_display);
+ 
+-	struct pollfd poll_fd = {};
+-	poll_fd.fd = wl_display_get_fd(data->wl_display);
+-	poll_fd.events = POLLIN;
++	struct pollfd sources[2] = {};
++	sources[0].fd = wl_display_get_fd(data->wl_display);
++	sources[0].events = POLLIN;
++	sources[1].fd = data->shutdown_fd;
++	sources[1].events = POLLIN;
+ 
+ 	while (true) {
+ 		// Empty the event queue while it's full.
+@@ -3853,15 +3858,16 @@
+ 
+ 		wl_display_flush(data->wl_display);
+ 
+-		// Wait for the event file descriptor to have new data.
+-		poll(&poll_fd, 1, -1);
++		// A display roundtrip may be consumed by the main thread before
++		// this poll starts. Keep shutdown readable until the worker exits.
++		const int ready = poll(sources, 2, data->shutdown_fd < 0 ? 200 : 1000);
+ 
+ 		if (data->thread_done.is_set()) {
+ 			wl_display_cancel_read(data->wl_display);
+ 			break;
+ 		}
+ 
+-		if (poll_fd.revents | POLLIN) {
++		if (ready > 0 && (sources[0].revents & (POLLIN | POLLERR | POLLHUP))) {
+ 			// Load the queues with fresh new data.
+ 			wl_display_read_events(data->wl_display);
+ 		} else {
+@@ -5758,6 +5764,9 @@
+ 	// Update the cursor.
+ 	cursor_set_shape(DisplayServerEnums::CURSOR_ARROW);
+ 
++#ifdef __linux__
++	thread_data.shutdown_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
++#endif
+ 	events_thread.start(_poll_events_thread, &thread_data);
+ 
+ 	initialized = true;
+@@ -6358,11 +6367,23 @@
+ 	if (wl_display && events_thread.is_started()) {
+ 		thread_data.thread_done.set();
+ 
+-		// By sending a roundtrip message we're unblocking the polling thread so that
+-		// it can realize that it's done and also handle every event that's left.
+-		wl_display_roundtrip(wl_display);
+-
++		if (thread_data.shutdown_fd >= 0) {
++			const uint64_t wake = 1;
++			ssize_t sent;
++			do {
++				sent = write(thread_data.shutdown_fd, &wake, sizeof(wake));
++			} while (sent == -1 && errno == EINTR);
++			if (sent != static_cast<ssize_t>(sizeof(wake))) {
++				WARN_PRINT("Wayland shutdown will use the fallback poll timeout.");
++			}
++		}
+ 		events_thread.wait_to_finish();
++		// Drain any remaining events on the main thread.
++		wl_display_roundtrip(wl_display);
++	}
++	if (thread_data.shutdown_fd >= 0) {
++		close(thread_data.shutdown_fd);
++		thread_data.shutdown_fd = -1;
+ 	}
+ 
+ 	if (!windows.is_empty()) {

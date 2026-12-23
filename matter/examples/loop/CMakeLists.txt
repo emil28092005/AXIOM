@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22)
+project(AxiomLoop LANGUAGES C)
+find_package(AxiomMatter 1 CONFIG REQUIRED)
+add_executable(axiom-loop main.c)
+target_compile_features(axiom-loop PRIVATE c_std_99)
+target_link_libraries(axiom-loop PRIVATE Axiom::Matter)

@@ -1,0 +1,234 @@
+#version 450
+// Orthographic ray casting. Only the primitives that intersect the tile or
+// cast local shadows on it are visited. The optional field is evaluated
+// from the current sites in a separate compute dispatch, at voxel centres.
+layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
+layout(std430,binding=0) writeonly buffer Frame {uint pixels[];};
+struct Item {vec4 p;vec4 tint;};
+layout(std430,binding=1) readonly buffer Items {Item site[];};
+layout(std430,binding=2) readonly buffer Grid {float g[];};
+layout(r32f,binding=3) uniform writeonly image3D field;
+layout(binding=4) uniform sampler3D volume;
+layout(push_constant) uniform Viewport {
+    int w,h,n,selected;float scale,yaw,pitch,mode;
+} cam;
+const vec3 eye=vec3(0,0,1);
+const vec3 light=vec3(-.4932,-.7045,.5102);
+const vec3 fill=vec3(.751,-.348,.561);
+const vec3 back=vec3(.42,-.49,-.763);
+const vec3 white=vec3(.94,.978,1.);
+const float farZ=-1e18;
+float sat(float f){return clamp(f,0.,1.);}
+float sq(float f){return f*f;}
+float nd(vec3 n,vec3 l){return max(0.,dot(n,l));}
+vec3 center(){return vec3(g[4],g[5],g[6]);}
+ivec2 bin(vec2 p){
+    ivec2 grid=ivec2(g[0],g[1]);
+    ivec2 tile=clamp(ivec2(floor(p/g[2])),ivec2(0),grid-1);
+    int base=32+tile.x+grid.x*tile.y;
+    return ivec2(g[base],g[base+1]);
+}
+void density(ivec3 cell){
+    vec3 pos=center()+((vec3(cell)+.5)/112.-.5)*g[7];
+    ivec2 list=bin(pos.xy);
+    float v=0.,inv=1./sq(g[8]*g[16]);
+    for(int k=list.x;k<list.y;k++){
+        vec4 b=site[int(g[k])].p;
+        if(b.w<0.)continue;
+        vec3 delta=b.xyz-pos;
+        float q=max(0.,1.-dot(delta,delta)*inv);
+        v+=q*q*q;
+    }
+    imageStore(field,cell,vec4(v));
+}
+float iso(vec3 p){return textureLod(volume,p,0.).x;}
+vec3 background(vec2 p){
+    vec2 h=vec2(cam.w,cam.h);
+    vec2 d=(p-.5*h)/min(h.x,h.y);
+    float a=exp(-2.8*dot(d,d));
+    vec3 col=mix(vec3(.032,.054,.089),vec3(.075,.128,.187),a);
+    vec2 spot=abs(mod(p-.5*h+16.,32.)-16.);
+    if(g[14]>.5)col+=vec3(.06,.094,.116)*exp(-dot(spot,spot)*1.13);
+    return col;
+}
+struct Hit {vec3 normal;float z;int id;float edge;};
+Hit intersect(vec2 p,ivec2 list){
+    Hit h=Hit(eye,farZ,-1,1.);
+    for(int k=list.x;k<list.y;k++){
+        int id=int(g[k]);
+        Item b=site[id];
+        vec2 d=p-b.p.xy;
+        float r=abs(b.p.w);
+        if(b.p.w>0.){
+            if(cam.mode>1.5&&b.tint.w>0.&&g[3]!=3.)r*=.71;
+            if(b.p.z+r<h.z)continue;
+            float b2=r*r-dot(d,d);
+            if(b2<0.)continue;
+            float z=sqrt(b2);
+            if(b.p.z+z>h.z)h=Hit(vec3(d,z)/r,b.p.z+z,id,b2/(2.*r));
+        }else{
+            // Intersect an open cylinder between the two site centres.
+            vec3 e=b.tint.xyz-b.p.xyz;
+            float dd=dot(e.xy,e.xy);
+            if(dd<.0001)continue;
+            float t=dot(e.xy,d)/dd;
+            vec2 radial=d-e.xy*t;
+            float b2=r*r-dot(radial,radial);
+            if(b2<0.)continue;
+            float height=sqrt(b2*dot(e,e)/dd);
+            float z=b.p.z+e.z*t+height;
+            float along=t+e.z*height/dot(e,e);
+            if(z>h.z&&along>0.&&along<1.){
+                vec3 normal=normalize(vec3(d,z-b.p.z)-along*e);
+                h=Hit(normal,z,id,b2/(2.*r));
+            }
+        }
+    }
+    return h;
+}
+vec3 sphereColor(Hit hit,vec2 p,ivec2 list,vec3 bg){
+    if(hit.id<0)return bg;
+    vec3 N=hit.normal;
+    Item ball=site[hit.id];
+    vec3 pos=vec3(p,hit.z);
+    float occ=0.,shadow=0.;
+    bool link=ball.p.w<0.;
+    float R=abs(ball.p.w);
+    vec3 tint=link?mix(vec3(.44,.60,.71),vec3(.25,.9,.79),ball.tint.w):ball.tint.rgb;
+    for(int k=list.x;k<list.y;k++){
+        int id=int(g[k]);
+        vec4 b=site[id].p;
+        if(id==hit.id||b.w<0.)continue;
+        vec3 d=b.xyz-pos;
+        float rr=dot(d,d);
+        if(rr>22.*b.w*b.w)continue;
+        float inv=inversesqrt(max(rr,1.e-5));
+        float a=sat(b.w*inv);
+        float cs=dot(N,d)*inv;
+        occ+=max(0.,.26+cs)*a*a;
+        float L=dot(d,light);
+        if(L>0.)shadow=max(shadow,1.-smoothstep(.38,1.3,(rr-L*L)/(b.w*b.w)));
+    }
+    float visibility=.26+.74*exp(-1.3*occ);
+    float key=nd(N,light)*(1.-shadow*.83);
+    float skylight=sat(.5-.5*N.y);
+    float facing=sat(N.z);
+    float rim=pow(1.-facing,3.);
+    vec3 c=tint*(.143+.15*skylight+.636*key+.117*nd(N,fill));
+    c+=tint*vec3(.53,.71,.99)*pow(nd(N,back),1.8);
+    vec3 Rv=reflect(-eye,N);
+    // Broad soft box, strip light and two glints.
+    float softbox=pow(nd(N,normalize(light+eye)),24.);
+    float gloss=pow(nd(N,normalize(light+eye)),156.);
+    float bar=exp(-sq((Rv.x-.855)*11.)-sq((Rv.y+.16)*2.1));
+    float sweep=pow(nd(Rv,normalize(vec3(.42,.85,-.35))),15.);
+    c+=white*(.225*softbox+.60*gloss)*(1.-.86*shadow);
+    c+=vec3(.41,.78,1.)*(.46*bar+.34*sweep);
+    c+=rim*mix(vec3(.36,.72,1.),white,skylight)*.58;
+    c*=.12+.98*visibility;
+    float depth=sat(.5+(hit.z-g[6])/g[9]);
+    c=mix(bg*.85,c,.70+.30*sqrt(depth));
+    if(!link&&int(abs(ball.tint.w)+.5)==cam.selected){
+        c=mix(c,vec3(1.,.80,.31),.25+.75*(1.-smoothstep(1.,3.,hit.edge)));
+    }
+    return mix(bg,c,smoothstep(-.14,.72,hit.edge));
+}
+vec3 surfaceColor(vec2 p,vec3 beneath){
+    vec2 xy=(p-center().xy)/g[7]+.5;
+    if(any(lessThan(xy,vec2(0.)))||any(greaterThan(xy,vec2(1.))))return beneath;
+    float threshold=g[15];
+    float front=0.,thick=0.,dt=1./112.;
+    for(int k=0;k<112;k++){
+        float z=1.-(float(k)+.5)*dt;
+        float v=iso(vec3(xy,z));
+        if(v>threshold){
+            if(front==0.)front=z;
+            thick+=min(1.,v-threshold+.3);
+        }
+    }
+    if(front==0.)return beneath;
+    float lo=front,hi=front+dt;
+    for(int j=0;j<6;++j){
+        float z=.5*(lo+hi);
+        if(iso(vec3(xy,z))>threshold)lo=z;else hi=z;
+    }
+    vec3 here=vec3(xy,(lo+hi)*.5);
+    float stepN=max(.008,1.6*g[8]/g[7]*.225);
+    vec3 dx=vec3(stepN,0,0),dy=dx.yxz,dz=dx.yzx;
+    vec3 normal=vec3(iso(here-dx)-iso(here+dx),iso(here-dy)-iso(here+dy),iso(here-dz)-iso(here+dz));
+    vec3 N=normalize(normal+vec3(0,0,1.e-6));
+    vec3 refl=reflect(-eye,N);
+    float rim=pow(1.-sat(N.z),2.6);
+    float optical=thick*dt*g[7]/g[8];
+    float opacity=1.-exp(-optical*.42);
+    vec3 tint=g[3]==0.?vec3(.27,.53,.98):g[3]==2.?vec3(.94,.51,.22):vec3(.09,.78,.91);
+    float key=nd(N,light);
+    float glint=pow(nd(refl,light),32.);
+    float panel=pow(nd(refl,normalize(vec3(-.65,-.61,.34))),5.);
+    float bar=exp(-sq((refl.x-.83)*9.)-sq((refl.y+.28)*2.1));
+    float band=exp(-sq((refl.y-.63)*18.))*sat(-refl.z);
+    vec3 core=tint*(.22+.35*key+.19*nd(N,fill))*(1.22-.48*opacity);
+    vec3 c=mix(beneath,core,.33+.5*opacity);
+    c+=.7*rim*mix(tint,white,.7)+white*(.77*glint+.24*panel+.42*bar+.22*band);
+    c+=pow(nd(refl,back),8.)*.61*vec3(.45,.86,1.);
+    return c;
+}
+// A 1s density section for a schematic population map, one local centre
+// per atom. cam.scale is a Bohr radius in pixels. Nuclei have symbolic size.
+vec3 population(vec2 p){
+    vec3 outColor=background(p);
+    for(int k=0;k<cam.n;k++){
+        vec2 d=p-site[k].p.xy;
+        float r=length(d),a=cam.scale;
+        bool bound=site[k].tint.w>0.;
+        vec3 hue=bound?vec3(.17,.95,.89):vec3(1.,.345,.23);
+        if(bound){
+            float rho=exp(-2.*r/a);
+            float glow=pow(rho,.31);
+            outColor=mix(outColor,vec3(.05,.46,.9),min(1.,1.4*glow));
+            outColor+=vec3(.19,.88,.71)*(1.6*sqrt(rho));
+            outColor+=vec3(.74,1.,1.)*rho;
+        }else outColor+=hue*.30*exp(-r/(a*.65));
+        float R=bound?.307*a:.54*a;
+        if(r<R+1.){
+            vec3 normal=vec3(d,sqrt(max(0.,R*R-r*r)))/R;
+            vec3 tint=hue*(.42+.76*nd(normal,light))+.51*pow(nd(normal,normalize(light+eye)),29.);
+            outColor=mix(outColor,tint,1.-smoothstep(R-1.,R+1.,r));
+        }
+    }
+    return outColor;
+}
+void main(){
+    ivec3 cell=ivec3(gl_GlobalInvocationID.xyz);
+    if(cam.mode< -19.){density(cell);return;}
+    if(cell.x>=cam.w||cell.y>=cam.h)return;
+    vec2 pos=vec2(cell.xy)+.5;
+    if(g[20]>.5){
+        pixels[cell.x+cell.y*cam.w]=packUnorm4x8(vec4(population(pos),1));
+        return;
+    }
+    ivec2 list=bin(pos);
+    vec3 bg=background(pos);
+    if(g[21]>.5){
+        float mass=0.,point=0.;
+        float spread=g[8];
+        for(int k=list.x;k<list.y;k++){
+            vec2 d=pos-site[int(g[k])].p.xy;
+            float r2=dot(d,d);
+            float q=max(0.,1.-r2/(spread*spread));
+            mass+=q*q*q;
+            point+=max(0.,1.-r2/6.);
+        }
+        float rho=mass*730./max(1000.,g[19]);
+        vec3 col=mix(bg,vec3(.11,.25,.68),1.-exp(-.93*rho));
+        col=mix(col,vec3(.08,.94,.83),1.-exp(-.55*rho));
+        col=mix(col,vec3(.99,.88,.57),smoothstep(2.4,6.1,rho));
+        col+=vec3(.45,.7,.9)*(.25*min(1.,point));
+        pixels[cell.x+cell.y*cam.w]=packUnorm4x8(vec4(col,1));
+        return;
+    }
+    Hit hit=intersect(pos,list);
+    vec3 color=sphereColor(hit,pos,list,bg);
+    if(cam.mode>1.5)color=surfaceColor(pos,color);
+    pixels[cell.x+cell.y*cam.w]=packUnorm4x8(vec4(color,1));
+}

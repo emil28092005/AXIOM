@@ -1,0 +1,30 @@
+// Linux stdout carries 501 records of 16 doubles followed by 801 of 4 doubles.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod model;
+fn emit(x: f64) -> bool {
+    let bytes = x.to_le_bytes();
+    let mut i = 0;
+    while i < 8 {
+        let n = unsafe { os::write(1, bytes.as_ptr().add(i), 8-i) };
+        if n <= 0 { return false; }
+        i += n as usize;
+    }
+    true
+}
+#[unconfined]
+fn main()->u8{
+    let mut r=0.25;
+    for _n in 0..501 {
+        let values=model::solve(r);
+        for i in 0..16 { if !emit(values[i]) {return 1;} }
+        r+=0.01;
+    }
+    let mut x=0.0;
+    for _n in 0..801 {
+        let d=model::radial(x);
+        for i in 0..4 { if !emit(d[i]) {return 1;} }
+        x+=0.05;
+    }
+    0
+}

@@ -1,0 +1,41 @@
+cmake_minimum_required(VERSION 3.22)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(AxiomTriad VERSION 1.0 LANGUAGES C CXX)
+    enable_testing()
+endif()
+find_program(RUSTC rustc REQUIRED)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(library "${CMAKE_CURRENT_BINARY_DIR}/libaxiom_triad.so")
+add_custom_command(OUTPUT "${library}"
+    COMMAND "${RUSTC}" -C opt-level=3 -C panic=abort -C link-arg=-Wl,-soname,libaxiom_triad.so
+        --crate-type cdylib --edition 2021 --crate-name axiom_triad fast.rs -o "${library}"
+    DEPENDS fast.rs native/surface.rt
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" VERBATIM)
+add_custom_target(axiom-triad-library ALL DEPENDS "${library}")
+add_library(axiom_triad SHARED IMPORTED GLOBAL)
+add_library(Axiom::Triad ALIAS axiom_triad)
+set_target_properties(axiom_triad PROPERTIES
+    IMPORTED_LOCATION "${library}" INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(axiom_triad axiom-triad-library)
+add_executable(axiom-triad-example example.c)
+target_compile_features(axiom-triad-example PRIVATE c_std_11)
+target_link_libraries(axiom-triad-example PRIVATE axiom_triad m)
+set_target_properties(axiom-triad-example PROPERTIES BUILD_RPATH_USE_ORIGIN TRUE INSTALL_RPATH "$ORIGIN;$ORIGIN/../lib")
+install(PROGRAMS "${library}" DESTINATION lib)
+install(TARGETS axiom-triad-example RUNTIME DESTINATION bin)
+install(FILES axiom_triad.h DESTINATION include)
+install(FILES AxiomTriadConfig.cmake DESTINATION lib/cmake/AxiomTriad)
+install(DIRECTORY data/ DESTINATION share/axiom/triad FILES_MATCHING PATTERN "*.bin")
+
+option(AXIOM_BUILD_WAVE "Vulkan TDSE solver for the collinear three-atom problem" ON)
+if(AXIOM_BUILD_WAVE)
+    add_subdirectory(wave)
+endif()
+add_test(NAME triad_c COMMAND axiom-triad-example "${CMAKE_CURRENT_SOURCE_DIR}/data/cc-pvdz.bin")
+set_tests_properties(triad_c PROPERTIES PASS_REGULAR_EXPRESSION "100 fs   12 bound")
+if(TARGET axiom_matter)
+    set(native_matter "AXIOM_LIBRARY=$<TARGET_FILE:axiom_matter>")
+endif()
+add_test(NAME triad_science COMMAND ${CMAKE_COMMAND} -E env ${native_matter}
+    "AXIOM_TRIAD_LIBRARY=${library}" "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/test_triad.py")
+set_tests_properties(triad_c triad_science PROPERTIES TIMEOUT 150 LABELS triad)

@@ -1,0 +1,107 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=0,std430) writeonly buffer Img { uint pixels[]; };
+struct Ball { vec4 pos; vec4 col; };
+layout(binding=1,std430) readonly buffer Scene { Ball atoms[]; };
+layout(push_constant) uniform Params {
+    ivec2 size; int count; int selected; float scale; float yaw; float tilt; float mode;
+} p;
+float grid(vec2 x,float stepSize){
+    vec2 cell=abs(fract(x/stepSize+.5)-.5)*stepSize;
+    return 1.-smoothstep(.05,1.2,min(cell.x,cell.y)*p.scale);
+}
+#include "quantum.glsl"
+#include "field.glsl"
+#include "studio.glsl"
+// A workgroup shares a conservative tile list. Shadow rays still use every sphere.
+shared uint hits[192];
+shared uint count;
+void main(){
+    ivec2 xy=ivec2(gl_GlobalInvocationID.xy);
+    if(p.mode==-10.){buildField();return;}
+    if(p.mode==-11.||p.mode==-12.){
+        if(all(lessThan(xy,p.size))){
+            int i=xy.y*p.size.x+xy.x;
+            vec3 pt=read3(int(ccq[28])+3*i);
+            float val=p.mode==-11.?electronic(pt):sampleField((pt-read3(16))/read3(20));
+            pixels[i]=floatBitsToUint(val);
+        }
+        return;
+    }
+    if(p.mode!=0.){
+        if(all(lessThan(xy,p.size))){
+            vec2 uv=(vec2(xy)+.5-.5*vec2(p.size))/p.scale;
+            uv.y=-uv.y;
+            pixels[xy.y*p.size.x+xy.x]=packUnorm4x8(vec4(p.mode>0.?quantum(uv):workshop(uv),1.));
+        }
+        return;
+    }
+    if(gl_LocalInvocationIndex==0u)count=0u;
+    barrier();
+    vec2 center=(vec2(gl_WorkGroupID.xy)*8.+4.-.5*vec2(p.size))/p.scale;
+    center.y=-center.y;
+    for(uint k=gl_LocalInvocationIndex;k<uint(p.count);k+=64u){
+        vec4 b=atoms[k].pos;
+        float extra=(int(atoms[k].col.w)==p.selected?.5:0.);
+        if(all(lessThanEqual(abs(b.xy-center),vec2(b.w+extra+4.1/p.scale)))){
+            hits[atomicAdd(count,1u)]=k;
+        }
+    }
+    barrier();
+    if(any(greaterThanEqual(xy,p.size)))return;
+    vec2 uv=(vec2(xy)+.5-.5*vec2(p.size))/p.scale;
+    uv.y=-uv.y;
+    vec2 u=uv*p.scale/float(p.size.y);
+    vec3 bg=mix(vec3(.035,.051,.080),vec3(.115,.177,.25),exp(-4.*dot(u,u)));
+    vec2 floorPt=vec2(uv.x,(uv.y+5.)/.39);
+    float w=exp(-.004*dot(floorPt,floorPt));
+    bg+=vec3(.038,.073,.095)*w*(.42*grid(floorPt,1.5)+.65*grid(floorPt,6.));
+    int hit=-1; float z=-10000., edge=0., halo=100.;
+    for(uint j=0u;j<count;j++){
+        int i=int(hits[j]);
+        vec4 b=atoms[i].pos;
+        vec2 d=uv-b.xy;
+        float h=b.w*b.w-dot(d,d);
+        if(p.selected>=0 && int(atoms[i].col.w)==p.selected)halo=min(halo,length(d)-b.w);
+        if(h>0.){
+            float top=b.z+sqrt(h);
+            if(top>z){hit=i;z=top;edge=h/b.w;}
+        }
+    }
+    vec3 c=bg;
+    if(hit>=0){
+        vec4 b=atoms[hit].pos;
+        vec3 pt=vec3(uv,z);
+        vec3 normal=normalize(pt-b.xyz);
+        vec3 l=normalize(vec3(-.52,.83,.75));
+        float ao=0.,shadow=1.;
+        for(int j=0;j<p.count;j++){
+            if(j==hit)continue;
+            vec4 other=atoms[j].pos;
+            vec3 r=other.xyz-pt;
+            float d=max(.0001,length(r));r/=d;
+            float s=other.w/d;
+            ao+=max(dot(normal,r),0.)*s*s/(1.+.25*d*d);
+            float side=length(cross(l,r));
+            if(dot(l,r)>0.)shadow=min(shadow,smoothstep(s-.21,s+.21,side));
+        }
+        vec3 pigment=atoms[hit].col.rgb;
+        vec3 v=vec3(0,0,1);
+        float Nl=dot(normal,l);
+        float spec=max(0.,dot(normal,normalize(l+v)));
+        float rim=pow(1.-normal.z,2.);
+        vec3 reflected=reflect(-v,normal);
+        float panel=smoothstep(.75,.8,reflected.y)*(1.-smoothstep(.92,.97,reflected.y));
+        float sky=max(0.,dot(normal,normalize(vec3(.84,.2,-.45))));
+        c=pigment*(.34+.11*normal.y+.62*shadow*max(0.,Nl)+.16*max(.0,Nl));
+        c+=vec3(.29,.44,.6)*pow(sky,3.)+vec3(.18,.3,.42)*rim;
+        c+=shadow*(.37*pow(spec,75.)+.23*pow(spec,16.)+.135*panel);
+        c+=vec3(.095,.135,.2)*max(0.,-normal.y);
+        c*=exp(-.76*ao);
+        c=mix(c,bg,clamp(.055-.04*z,0.,.55));
+        c=mix(bg,c,smoothstep(0.,1.5,edge*p.scale));
+    }
+    if(halo>0.&&halo<.5)c+=vec3(.2,.89,.82)*(.28*exp(-9.*halo)+.78*(1.-smoothstep(.5,1.8,abs(halo*p.scale-3.))));
+    pixels[xy.y*p.size.x+xy.x]=packUnorm4x8(vec4(c,1.));
+}

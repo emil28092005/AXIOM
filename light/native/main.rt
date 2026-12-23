@@ -1,0 +1,41 @@
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod vertex;
+const BYTES: usize = vertex::LEN * 8;
+
+fn write_row(s: &[f64;vertex::LEN]) -> bool {
+    let mut b=[0u8;BYTES];
+    for i in 0..vertex::LEN {
+        let v=s[i].to_le_bytes();
+        for j in 0..8 {b[i*8+j]=v[j];}
+    }
+    let mut at=0;
+    while at<BYTES {
+        let n=unsafe {os::write(1,b.as_ptr().add(at),BYTES-at)};
+        if n<=0 {return false;}
+        at+=n as usize;
+    }
+    true
+}
+
+#[unconfined]
+fn main() -> u8 {
+    loop {
+        let mut bytes=[0u8;BYTES];
+        let mut at=0;
+        while at<BYTES {
+            let n=unsafe {os::read(0,bytes.as_mut_ptr().add(at),BYTES-at)};
+            if n==0 && at==0 {return 0;}
+            if n<=0 {return 1;}
+            at+=n as usize;
+        }
+        let mut s=[0.0f64;vertex::LEN];
+        for k in 0..12 {
+            let mut b=[0u8;8];
+            for j in 0..8 {b[j]=bytes[8*k+j];}
+            s[k]=f64::from_le_bytes(b);
+        }
+        if !vertex::run(&mut s) {s[0]=0.0;}
+        if !write_row(&s) {return 2;}
+    }
+}

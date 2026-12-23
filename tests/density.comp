@@ -1,0 +1,23 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=0,std430) writeonly buffer Img { uint pixels[]; };
+struct Ball { vec4 pos; vec4 col; };
+layout(binding=1,std430) readonly buffer Scene { Ball atoms[]; };
+layout(push_constant) uniform Params {
+    ivec2 size; int count; int selected; float scale; float yaw; float tilt; float mode;
+} p;
+float grid(vec2 x,float stepSize){
+    vec2 cell=abs(fract(x/stepSize+.5)-.5)*stepSize;
+    return 1.-smoothstep(.05,1.2,min(cell.x,cell.y)*p.scale);
+}
+#include "quantum.glsl"
+// Reuse quantum.glsl unchanged and read positive and signed channels.
+void main(){
+    uint i=gl_GlobalInvocationID.x;
+    if(i>=p.size.x||gl_GlobalInvocationID.y!=0u)return;
+    float signum;
+    float value=density(atoms[i+2u].pos.xyz,int(p.mode),signum);
+    if(int(p.mode)==6)value=signum;
+    pixels[i]=floatBitsToUint(value);
+}

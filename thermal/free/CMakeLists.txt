@@ -1,0 +1,41 @@
+find_package(Threads REQUIRED)
+add_library(axiom_vacuum SHARED api.cpp archive.cpp)
+add_library(Axiom::Vacuum ALIAS axiom_vacuum)
+set_target_properties(axiom_vacuum PROPERTIES EXPORT_NAME Vacuum)
+target_include_directories(axiom_vacuum PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>"
+    "$<INSTALL_INTERFACE:include>")
+target_link_options(axiom_vacuum PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
+set_property(TARGET axiom_vacuum APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
+
+add_executable(axiom-vacuum-paths quantum.cpp)
+add_executable(vacuum-science selftest.cpp)
+foreach(t IN ITEMS axiom_vacuum axiom-vacuum-paths vacuum-science)
+    add_dependencies(${t} matter_core)
+    target_include_directories(${t} PRIVATE "${CMAKE_BINARY_DIR}/matter"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../layers")
+    target_link_libraries(${t} PRIVATE matter_core ZLIB::ZLIB Threads::Threads)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        target_compile_options(${t} PRIVATE -ffp-contract=off -Wall -Wextra -Wpedantic)
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")
+            target_compile_options(${t} PRIVATE -mavx2)
+        endif()
+    endif()
+endforeach()
+target_link_libraries(axiom-vacuum-paths PRIVATE axiom_vacuum)
+add_executable(axiom-vacuum-example example.c)
+target_compile_features(axiom-vacuum-example PRIVATE c_std_11)
+target_link_libraries(axiom-vacuum-example PRIVATE axiom_vacuum m)
+set_target_properties(axiom-vacuum-example axiom-vacuum-paths PROPERTIES
+    BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN;$ORIGIN/../lib")
+install(TARGETS axiom_vacuum EXPORT AxiomVacuumTargets LIBRARY DESTINATION lib)
+install(EXPORT AxiomVacuumTargets NAMESPACE Axiom:: DESTINATION lib/cmake/AxiomVacuum FILE AxiomVacuumConfig.cmake)
+install(TARGETS axiom-vacuum-paths axiom-vacuum-example RUNTIME DESTINATION bin)
+install(FILES axiom_vacuum.h DESTINATION include)
+
+add_test(NAME vacuum_math COMMAND vacuum-science)
+add_test(NAME vacuum_c COMMAND axiom-vacuum-example "${CMAKE_CURRENT_SOURCE_DIR}/data/demo-cool.axu")
+add_test(NAME vacuum_abi COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/test_vacuum.py"
+    "$<TARGET_FILE:axiom-vacuum-paths>")
+set_tests_properties(vacuum_abi PROPERTIES ENVIRONMENT "AXIOM_VACUUM_LIBRARY=$<TARGET_FILE:axiom_vacuum>")
+set_tests_properties(vacuum_math vacuum_c vacuum_abi PROPERTIES TIMEOUT 150 LABELS "vacuum")

@@ -1,0 +1,40 @@
+// Dynamics on a Born-Oppenheimer surface. Distances in Å, time in fs,
+// forces in eV/Å, mass in u. Each call handles one half of velocity Verlet.
+// The host evaluates forces again after the drift, including pinned nuclei.
+// Row: m, fixed, x[3], v[3], F[3]. Header: phase, dt, damping per half, K,
+// and total momentum. Unused rows have m=0.
+pub const N: usize = 32;
+pub const SIZE: usize = 8 + 11 * N;
+const AMU: f64 = 103.64269652680505;
+
+pub fn integrate(state: &mut [f64; SIZE]) {
+    let drift = state[0] == 1.0;
+    let finish = state[0] == 2.0;
+    let dt = state[1];
+    let damping = state[2];
+    for j in 3..7 {
+        state[j] = 0.0;
+    }
+    for i in 0..N {
+        let offset = 8 + i * 11;
+        let m = AMU * state[offset];
+        if m > 0.0 {
+            for j in 0..3 {
+                let idx = offset + 2 + j;
+                let mut velocity = state[idx + 3];
+                let kick = (0.5 * dt) * state[idx + 6] / m;
+                if state[offset + 1] > 0.0 {
+                    velocity = 0.0;
+                } else if drift {
+                    velocity = velocity * damping + kick;
+                    state[idx] += dt * velocity;
+                } else if finish {
+                    velocity = (velocity + kick) * damping;
+                }
+                state[idx + 3] = velocity;
+                state[3] += 0.5 * m * velocity * velocity;
+                state[4 + j] += m * velocity;
+            }
+        }
+    }
+}

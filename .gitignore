@@ -10,6 +10,7 @@
 *.so.*
 *.spv
 *.next
+/ports/godot/runtime/godot
 /bin/*
 # These are the x86-64 reference programs built with Rattle stage0.
 !/bin/*-rt

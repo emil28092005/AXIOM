@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# AXIOM's main menu runs in the same Vulkan project as the thermal tools.
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd)
+export AXIOM_DESK_ROOT="$root"
+if [[ ${1:-} == --help ]];then
+    cat <<'HELP'
+./START                            Открыть панель и выбрать H₂
+./START DIR                        Папка завершённого опыта на 96 молекул
+./START FILE                       Открыть запись AXIOM
+./START --test                     Проверить панель без запуска опытов
+HELP
+    exit 0
+fi
+options=()
+if [[ $# -gt 0 && $1 != --* ]];then
+    [[ -e "$1" ]] || { echo "Не найдено   $1" >&2;exit 2; }
+    options+=(--open "$(realpath -- "$1")")
+    shift
+fi
+driver=()
+if [[ ${1:-} == --test ]];then
+    shift
+    options+=(--verify)
+    driver+=(--headless)
+fi
+# Let open.sh find a bundled or explicitly configured engine.
+exec "$root/thermal/open.sh" --script "$root/desk/run.gd" "${driver[@]}" "$@" -- "${options[@]}"

@@ -1,0 +1,121 @@
+// Small Linux I/O adapter for the AnTT reference compiler (no std allocator).
+// Only the engine's fixed-length binary packets on stdin and stdout are accepted.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+mod kernel;
+use kernel::*;
+
+use os::{read, write};
+
+fn count(v: f64) -> usize {
+    let mut n = 0;
+    let mut x = v;
+    while x >= 1.0 && n <= 10000 {
+        n += 1;
+        x -= 1.0;
+    }
+    n
+}
+
+fn receive(bytes: &mut [u8; SIZE]) -> bool {
+    let mut i = 0;
+    while i < SIZE {
+        // i < SIZE and the kernel can fill at most the remaining suffix.
+        let n = unsafe { read(0, bytes.as_mut_ptr().add(i), SIZE - i) };
+        if n <= 0 { return false; }
+        i += n as usize;
+    }
+    true
+}
+
+fn send(bytes: &[u8; SIZE]) -> bool {
+    let mut i = 0;
+    while i < SIZE {
+        let n = unsafe { write(1, bytes.as_ptr().add(i), SIZE - i) };
+        if n <= 0 { return false; }
+        i += n as usize;
+    }
+    true
+}
+
+const SIZE: usize = (16 + 6 * MAX) * 8;
+fn get(buf: &[u8; SIZE], i: usize) -> f64 {
+    let mut b = [0u8; 8];
+    for j in 0..8 {
+        b[j] = buf[8 * i + j];
+    }
+    f64::from_le_bytes(b)
+}
+fn put(buf: &mut [u8; SIZE], i: usize, x: f64) {
+    let b = x.to_le_bytes();
+    for j in 0..8 {
+        buf[8 * i + j] = b[j];
+    }
+}
+fn vector(buf: &[u8; SIZE], i: usize) -> V {
+    V {
+        x: get(buf, i),
+        y: get(buf, i + 1),
+        z: get(buf, i + 2),
+    }
+}
+fn save(buf: &mut [u8; SIZE], i: usize, v: V) {
+    put(buf, i, v.x);
+    put(buf, i + 1, v.y);
+    put(buf, i + 2, v.z);
+}
+#[unconfined]
+fn main() -> u8 {
+    let mut buf = [0u8; SIZE];
+    loop {
+        if !receive(&mut buf) {
+            return 0;
+        }
+        let mut s = empty();
+        s.n = count(get(&buf, 0));
+        let steps = count(get(&buf, 1));
+        if s.n < 1 || s.n > MAX / 3 || steps > 10000 {
+            return 0;
+        }
+        let model = Model {
+            radius: get(&buf, 2),
+            wall: get(&buf, 3),
+            target: get(&buf, 4),
+        };
+        for i in 0..3 * s.n {
+            s.x[i] = vector(&buf, 16 + 6 * i);
+            s.v[i] = vector(&buf, 19 + 6 * i);
+        }
+        let g = advance(&mut s, &model, steps);
+        let reference = evaluate(
+            &s,
+            &Model {
+                radius: 0.0,
+                wall: model.wall,
+                target: 0.0,
+            },
+        );
+        let mut err = 0.0;
+        for i in 0..3 * s.n {
+            let a = g.f[i];
+            let b = reference.f[i];
+            err +=
+                (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z);
+            save(&mut buf, 16 + 6 * i, s.x[i]);
+            let velocity_or_force = if get(&buf, 13) == 1.0 { a } else { s.v[i] };
+            save(&mut buf, 19 + 6 * i, velocity_or_force);
+        }
+        put(&mut buf, 5, temperature(&s));
+        put(&mut buf, 6, kinetic(&s));
+        put(&mut buf, 7, g.energy);
+        for i in 0..3 {
+            put(&mut buf, 8 + i, real(g.counts[i]));
+        }
+        put(&mut buf, 11, reference.energy);
+        put(&mut buf, 12, root(err / real(3 * s.n)));
+        if !send(&buf) {
+            return 0;
+        }
+    }
+}

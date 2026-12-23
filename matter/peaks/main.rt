@@ -1,0 +1,79 @@
+// Stream one path slice and one reciprocal-space point per packet.
+// Input: 100 f64 LE values (box in A, h, k, l in 2*pi/L, 32 xyz triples).
+// Output: normalized scattering intensity in [0,1] as one f64 LE.
+// Only the measured positions are used. No lattice or reflection factors.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+const SIZE: usize = 800;
+
+fn number(buf: &[u8; SIZE], index: usize) -> f64 {
+    let mut bytes = [0u8; 8];
+    for j in 0..8 { bytes[j] = buf[8 * index + j]; }
+    f64::from_le_bytes(bytes)
+}
+
+fn cosine(mut turns: f64) -> f64 {
+    while turns > 0.5 { turns -= 1.0; }
+    while turns < -0.5 { turns += 1.0; }
+    if turns < 0.0 { turns = -turns; }
+    let negate = turns > 0.25;
+    if negate { turns = 0.5 - turns; }
+    let a = 6.283185307179586 * turns;
+    let u = a * a;
+    let mut s = 1.0;
+    let mut n = 24.0;
+    for _i in 0..12 {
+        s = 1.0 - u * s / (n * (n - 1.0));
+        n -= 2.0;
+    }
+    if negate { -s } else { s }
+}
+
+fn bounded(x: f64) -> bool { x >= -16.0 && x <= 16.0 }
+
+fn intensity(buf: &[u8; SIZE]) -> f64 {
+    let length = number(buf, 0);
+    let h = number(buf, 1);
+    let k = number(buf, 2);
+    let l = number(buf, 3);
+    if !(length >= 5.0 && length <= 20.0 && bounded(h) && bounded(k) && bounded(l)) {
+        return -1.0;
+    }
+    let mut real = 0.0;
+    let mut imag = 0.0;
+    for j in 0..32 {
+        let i = 4 + 3 * j;
+        let x = number(buf, i);
+        let y = number(buf, i + 1);
+        let z = number(buf, i + 2);
+        if !(bounded(x) && bounded(y) && bounded(z)) { return -1.0; }
+        let phase = (h * x + k * y + l * z) / length;
+        real += cosine(phase);
+        imag += cosine(0.25 - phase);
+    }
+    (real * real + imag * imag) / 1024.0
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut buf = [0u8; SIZE];
+    loop {
+        let mut i = 0;
+        while i < SIZE {
+            let n = unsafe { os::read(0, buf.as_mut_ptr().add(i), SIZE - i) };
+            if n == 0 && i == 0 { return 0; }
+            if n <= 0 { return 1; }
+            i += n as usize;
+        }
+        let value = intensity(&buf);
+        if value < 0.0 { return 2; }
+        let out = value.to_le_bytes();
+        let mut pos = 0;
+        while pos < 8 {
+            let n = unsafe { os::write(1, out.as_ptr().add(pos), 8 - pos) };
+            if n <= 0 { return 3; }
+            pos += n as usize;
+        }
+    }
+}

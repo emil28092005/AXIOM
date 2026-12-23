@@ -1,0 +1,66 @@
+#version 450
+#extension GL_ARB_gpu_shader_fp64 : require
+
+// One row per workgroup. Forward DIF and inverse DIT share a bit-reversed
+// order. The kinetic phase on the host is packed in that order on both axes.
+layout(local_size_x=128) in;
+layout(constant_id=0) const uint N=1024u;
+layout(set=0, binding=0, std430) buffer First { dvec2 a[]; };
+layout(set=0, binding=1, std430) buffer Second { dvec2 b[]; };
+layout(set=0, binding=2, std430) readonly buffer Potential { dvec2 v[]; };
+layout(set=0, binding=3, std430) readonly buffer Kinetic { dvec2 t[]; };
+layout(set=0, binding=4, std430) readonly buffer Roots { dvec2 w[]; };
+layout(push_constant) uniform Operation { uint mode; };
+shared dvec2 row[N];
+
+dvec2 product(dvec2 u, dvec2 z) {
+    return dvec2(u.x*z.x-u.y*z.y, u.x*z.y+u.y*z.x);
+}
+
+void main() {
+    uint lane=gl_LocalInvocationID.x;
+    uint base=gl_WorkGroupID.x*N;
+    const uint stride=gl_WorkGroupSize.x;
+    for(uint i=lane;i<N;i+=stride)
+        row[i]=mode==1u ? b[base+i] : a[base+i];
+    barrier();
+    if(mode!=2u) {
+        uint scale=1u;
+        for(uint gap=N/2u;gap>0u;gap>>=1u) {
+            for(uint j=lane;j<N/2u;j+=stride) {
+                uint k=j&(gap-1u);
+                uint i=2u*j-k;
+                dvec2 x=row[i],y=row[i+gap];
+                row[i]=x+y;
+                row[i+gap]=product(x-y,w[k*scale]);
+            }
+            barrier();
+            scale*=2u;
+        }
+    }
+    if(mode==1u) {
+        for(uint i=lane;i<N;i+=stride)
+            row[i]=product(row[i],t[base+i]);
+        barrier();
+    }
+    if(mode!=0u) {
+        uint scale=N/2u;
+        for(uint gap=1u;gap<N;gap<<=1u) {
+            for(uint j=lane;j<N/2u;j+=stride) {
+                uint k=j&(gap-1u);
+                uint i=2u*j-k;
+                dvec2 x=row[i];
+                dvec2 y=product(row[i+gap],w[k*scale]*dvec2(1.0,-1.0));
+                row[i]=x+y;
+                row[i+gap]=x-y;
+            }
+            barrier();
+            scale>>=1u;
+        }
+    }
+    for(uint i=lane;i<N;i+=stride) {
+        if(mode==1u) b[base+i]=row[i];
+        else if(mode==2u) a[base+i]=product(row[i],v[base+i]);
+        else a[base+i]=row[i];
+    }
+}

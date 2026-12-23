@@ -1,0 +1,25 @@
+// Isotropic Silvera-Goldman potential for para-H2 centres in their
+// rotational ground state. Input knots in Angstrom, output in kelvin.
+// This one file is consumed by Rattle and by the optional Rust check.
+pub const N: usize = 15401;
+fn decay(mut x: f64) -> f64 {
+    if x < -90.0 { return 0.0; }
+    let mut k = 0;
+    while x < -0.125 { x *= 0.5; k += 1; }
+    let mut y = 1.0;
+    let mut n = 14.0;
+    for _i in 0..14 { y = 1.0 + x * y / n; n -= 1.0; }
+    while k > 0 { y *= y; k -= 1; }
+    y
+}
+pub fn value(i: f64) -> f64 {
+    let a = (1.5 + i / 400.0) / 0.529177210544;
+    let repulsion = decay(1.713 - 1.5671 * a - 0.00993 * a * a);
+    let z = 1.0 / a;
+    let z2 = z * z;
+    let z6 = z2 * z2 * z2;
+    let x = 8.248 * z - 1.0;
+    let damping = if x > 0.0 { decay(-x * x) } else { 1.0 };
+    let attraction = z6 * (12.14 + z2 * (215.2 + z * (4813.9 * z - 143.1)));
+    315775.0248 * (repulsion - damping * attraction)
+}

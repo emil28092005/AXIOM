@@ -22,10 +22,12 @@ LIGHT text eol=lf
 *.mp4 binary
 *.zip binary
 *.tar.gz binary
-*.so* binary
+*.so binary
+*.so.* binary
+/ports/godot/runtime/godot binary
 /bin/*-rt binary
 /vendor/** linguist-vendored
-/notices/** linguist-vendored
+/notices/** -text linguist-vendored
 /sample/** linguist-generated
 **/results/** linguist-generated
 /triad/data/** linguist-generated

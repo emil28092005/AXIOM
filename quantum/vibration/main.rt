@@ -1,0 +1,49 @@
+// Fixed-size pipe protocol. Receives one 501-point energy curve.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod levels;
+use levels::{N, V};
+fn receive(bytes: &mut [u8; N*8]) -> bool {
+    let mut pos = 0;
+    while pos < N*8 {
+        let n = unsafe { os::read(0, bytes.as_mut_ptr().add(pos), N*8-pos) };
+        if n <= 0 { return false; }
+        pos += n as usize;
+    }
+    true
+}
+fn send(bytes: &[u8; (N+1)*8]) -> bool {
+    let mut pos = 0;
+    while pos < (N+1)*8 {
+        let n = unsafe { os::write(1, bytes.as_ptr().add(pos), (N+1)*8-pos) };
+        if n <= 0 { return false; }
+        pos += n as usize;
+    }
+    true
+}
+#[unconfined]
+fn main() -> u8 {
+    let mut input = [0u8; N*8];
+    let mut output = [0u8; (N+1)*8];
+    let mut potential = [0.0; N];
+    let mut u = [0.0; N];
+    if !receive(&mut input) {return 1;}
+    for i in 0..N {
+        let mut b = [0u8; 8];
+        for j in 0..8 { b[j] = input[8*i+j]; }
+        potential[i]=f64::from_le_bytes(b);
+    }
+    for isotope in 0..3 {
+        for level in 0..V {
+            let e = levels::solve(&potential, isotope, level, &mut u);
+            let b = e.to_le_bytes();
+            for j in 0..8 { output[j] = b[j]; }
+            for i in 0..N {
+                let q = u[i].to_le_bytes();
+                for j in 0..8 { output[8*(i+1)+j] = q[j]; }
+            }
+            if !send(&output) { return 1; }
+        }
+    }
+    0
+}

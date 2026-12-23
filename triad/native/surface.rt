@@ -1,0 +1,172 @@
+// The same source drives triad-rt and the optional shared library.
+// Atomic masses in u, x in angstrom, v in angstrom/fs, energy in eV.
+// Layout of each call and sample is specified in ../axiom_triad.h.
+pub const N: usize = 97;
+pub const COUNT: usize = 4 * N + 9 * N * N;
+pub const LEN: usize = 20;
+const AMU: f64 = 103.64269652680505;
+const CUT: f64 = 6.5;
+
+// Quintic Hermite functions and their derivatives on the two ends of
+// the interval. Each stored derivative is scaled by the local node r.
+fn weights(t: f64, h: f64, left: f64, right: f64) -> [f64; 12] {
+    let mut w = [0.0; 12];
+    for i in 0..2 {
+        let j = 3 * i;
+        let x = if i == 0 {t} else {1.0 - t};
+        let d = if i == 0 {1.0 / h} else {-1.0 / h};
+        let a = if i == 0 {h / left} else {-h / right};
+        let y = 1.0 - x;
+        let z = y * y;
+        let b = x * x;
+        w[j] = z * y * (1.0 + x * (3.0 + 6.0 * x));
+        w[j+1] = a * x * z * y * (1.0 + 3.0 * x);
+        w[j+2] = 0.5 * a * a * b * z * y;
+        w[j+6] = -30.0 * b * z * d;
+        w[j+7] = a * z * (1.0 + x * (2.0 - 15.0 * x)) * d;
+        w[j+8] = a * a * x * z * (1.0 - 2.5 * x) * d;
+    }
+    w
+}
+
+fn interval(r: f64, grid: &[f64; COUNT]) -> usize {
+    let mut low = 0;
+    let mut high = N - 1;
+    while high > low + 1 {
+        let mid = (low + high) / 2;
+        if r < grid[mid] { high = mid; }
+        else { low = mid; }
+    }
+    low
+}
+
+fn axis(x: f64, i: usize, grid: &[f64; COUNT]) -> [f64; 12] {
+    let d = grid[i+1] - grid[i];
+    weights((x-grid[i])/d,d,grid[i],grid[i+1])
+}
+
+fn cutoff(r: f64) -> [f64; 2] {
+    if r <= CUT - 1.0 {return [1.0,0.0];}
+    if r >= CUT {return [0.0,0.0];}
+    let t = CUT - r;
+    let b = 1.0 - t;
+    [t*t*t*(1.0 + b*(3.0 + 6.0*b)), -30.0*t*t*b*b]
+}
+
+fn pair(x: f64, grid: &[f64; COUNT]) -> [f64; 2] {
+    if x >= CUT {return [0.0,0.0];}
+    let i = interval(x,grid);
+    let w = axis(x,i,grid);
+    let mut u = 0.0;
+    let mut g = 0.0;
+    for k in 0..6 {
+        let val = grid[N+3*i+k];
+        u += w[k]*val;
+        g += w[k+6]*val;
+    }
+    let c = cutoff(x);
+    [c[0]*u,c[0]*g+c[1]*u]
+}
+
+fn electronic(x: f64, y: f64, p: &[f64;2], q: &[f64;2], grid: &[f64; COUNT]) -> [f64; 3] {
+    // Smoothly approach H2 + H with an isolated H2 described in the
+    // same basis as H3. In the interaction region only the full three-
+    // electron ground-state surface contributes to energy and forces.
+    if y >= CUT {return [p[0],p[1],0.0];}
+    if x >= CUT {return [q[0],0.0,q[1]];}
+    let i = interval(x,grid);
+    let j = interval(y,grid);
+    let wx = axis(x,i,grid);
+    let wy = axis(y,j,grid);
+    let mut u = 0.0;
+    let mut gx = 0.0;
+    let mut gy = 0.0;
+    for a in 0..6 {
+        let offset = 4*N + 9*((i+a/3)*N+j) + 3*(a%3);
+        let mut v = 0.0;
+        let mut f = 0.0;
+        for b in 0..6 {
+            let z = grid[offset+9*(b/3)+b%3];
+            v += z*wy[b];
+            f += z*wy[b+6];
+        }
+        u += wx[a]*v;
+        gx += wx[a+6]*v;
+        gy += wx[a]*f;
+    }
+    let c = cutoff(x);
+    let d = cutoff(y);
+    let h = c[0] * d[0];
+    [h*u + (1.0-d[0])*p[0] + (1.0-c[0])*q[0],
+     h*gx + (1.0-d[0])*p[1] + c[1]*(d[0]*u-q[0]),
+     h*gy + (1.0-c[0])*q[1] + d[1]*(c[0]*u-p[0])]
+}
+
+fn forces(s: &mut [f64;LEN], grid: &[f64; COUNT]) -> bool {
+    let x = s[4]-s[3];
+    let y = if s[2] == 0.0 { CUT } else { s[5]-s[4] };
+    if !(x >= grid[0] && y >= grid[0] && x < 1000000.0 && y < 1000000.0) {return false;}
+    let p = pair(x,grid);
+    let q = pair(y,grid);
+    let f = electronic(x,y,&p,&q,grid);
+    s[11] = f[0];
+    s[13] = f[1];
+    s[14] = f[2] - f[1];
+    s[15] = -f[2];
+    s[16] = p[0];
+    s[17] = q[0];
+    f[0] >= -10.0 && f[0] <= 65.0
+}
+
+fn between(x: f64, d: f64) -> bool { x >= -d && x <= d }
+
+fn verlet(s: &mut [f64;LEN],grid: &[f64;COUNT],dt: f64) -> bool {
+    for k in 0..3 {
+        if s[k] > 0.0 {
+            s[6+k] += dt*0.5*s[13+k]/(s[k]*AMU);
+            s[3+k] += dt*s[6+k];
+        }
+    }
+    if !forces(s,grid) {return false;}
+    for k in 0..3 {
+        if s[k] > 0.0 {
+            s[6+k] += dt*0.5*s[13+k]/(s[k]*AMU);
+        }
+    }
+    true
+}
+
+// The AnTT bootstrap backend currently lacks float-to-integer conversions.
+// All counts here are nonnegative and at most 10^6. The spacing in the
+// binary64 interval [2^52,2^53) is one, so this rejects fractional counts.
+pub fn whole(x: f64) -> bool {
+    let a = 4503599627370496.0;
+    (x+a)-a == x
+}
+
+pub fn advance(s: &mut [f64;LEN],grid: &[f64;COUNT]) -> bool {
+    for j in 0..3 {
+        if !(s[j] >= 1.0 && s[j] <= 4.0) && !(j == 2 && s[j] == 0.0) {return false;}
+        if !between(s[j+3],1000000.0) || !between(s[j+6],1.2) {return false;}
+    }
+    let h = s[9];
+    if !between(h,0.1) || !(s[10] >= 0.0 && s[10] <= 1000000.0) {return false;}
+    let mut n = s[10];
+    if !whole(n) || !forces(s,grid) {return false;}
+    let a = h * 1.3512071919596578;
+    let b = h - a - a;
+    while n > 0.0 {
+        n -= 1.0;
+        if !verlet(s,grid,a) || !verlet(s,grid,b) || !verlet(s,grid,a) {return false;}
+    }
+    let mut k = 0.0;
+    let mut p = 0.0;
+    for j in 0..3 {
+        let term = s[j]*AMU*s[6+j];
+        k += 0.5*term*s[6+j];
+        p += term;
+    }
+    s[12] = k;
+    s[18] = p;
+    k >= 0.0 && k <= 150.0
+}

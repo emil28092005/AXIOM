@@ -1,0 +1,97 @@
+// Orthorhombic diffraction scan for 96 para-H2 centres.
+// One packet contains 293 little-endian f64 values. The first five are
+// Lx, Ly, Lz (Angstrom), h and k. Then come 96 Cartesian triples.
+// Return 13 intensities for l from -6 to 6, including the end points.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+const SIZE: usize = 2344;
+const OUT: usize = 104;
+
+fn number(buf: &[u8; SIZE], index: usize) -> f64 {
+    let mut bytes = [0u8; 8];
+    for j in 0..8 { bytes[j] = buf[8 * index + j]; }
+    f64::from_le_bytes(bytes)
+}
+
+fn cosine(mut turns: f64) -> f64 {
+    while turns > 0.5 { turns -= 1.0; }
+    while turns < -0.5 { turns += 1.0; }
+    if turns < 0.0 { turns = -turns; }
+    let negate = turns > 0.25;
+    if negate { turns = 0.5 - turns; }
+    let a = 6.283185307179586 * turns;
+    let u = a * a;
+    let mut s = 1.0;
+    let mut n = 24.0;
+    for _i in 0..12 {
+        s = 1.0 - u * s / (n * (n - 1.0));
+        n -= 2.0;
+    }
+    if negate { -s } else { s }
+}
+
+fn inside(x: f64) -> bool { x >= -100.0 && x <= 100.0 }
+fn period(x: f64) -> bool { x >= 10.0 && x <= 64.0 }
+
+fn measure(buf: &[u8; SIZE], out: &mut [u8; OUT]) -> bool {
+    let a = number(buf, 0);
+    let b = number(buf, 1);
+    let c = number(buf, 2);
+    let h = number(buf, 3);
+    let k = number(buf, 4);
+    if !(period(a) && period(b) && period(c) && h >= -12.0 && h <= 12.0 &&
+        k >= -12.0 && k <= 12.0) { return false; }
+    let mut real = [0.0f64; 13];
+    let mut imag = [0.0f64; 13];
+    for j in 0..96 {
+        let i = 5 + 3 * j;
+        let x = number(buf, i);
+        let y = number(buf, i + 1);
+        let z = number(buf, i + 2);
+        if !(inside(x) && inside(y) && inside(z)) { return false; }
+        let step = z / c;
+        let base = h * x / a + k * y / b - 6.0 * step;
+        // Move along the fixed (h,k) line by multiplying each site's
+        // amplitude by exp(2*pi*i*z/Lz). Square only after the sum.
+        let mut r = cosine(base);
+        let mut s = cosine(0.25 - base);
+        let u = cosine(step);
+        let v = cosine(0.25 - step);
+        for n in 0..13 {
+            real[n] += r;
+            imag[n] += s;
+            let t = r * u - s * v;
+            s = r * v + s * u;
+            r = t;
+        }
+    }
+    for n in 0..13 {
+        let f = (real[n] * real[n] + imag[n] * imag[n]) / 9216.0;
+        let bytes = f.to_le_bytes();
+        for j in 0..8 { out[8 * n + j] = bytes[j]; }
+    }
+    true
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut buf = [0u8; SIZE];
+    let mut out = [0u8; OUT];
+    loop {
+        let mut pos = 0;
+        while pos < SIZE {
+            let n = unsafe { os::read(0, buf.as_mut_ptr().add(pos), SIZE - pos) };
+            if n == 0 && pos == 0 { return 0; }
+            if n <= 0 { return 1; }
+            pos += n as usize;
+        }
+        if !measure(&buf, &mut out) { return 2; }
+        pos = 0;
+        while pos < OUT {
+            let n = unsafe { os::write(1, out.as_ptr().add(pos), OUT - pos) };
+            if n <= 0 { return 3; }
+            pos += n as usize;
+        }
+    }
+}

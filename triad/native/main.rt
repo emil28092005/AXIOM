@@ -1,0 +1,73 @@
+// Input: one spline table, then one or more state vectors with a repeat
+// count in slot 19. Return one vector after each block of integration.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod surface;
+
+const WIDTH: usize = surface::N*8;
+const BYTES: usize = surface::LEN*8;
+
+fn number(buf: &[u8;WIDTH], offset: usize) -> f64 {
+    let mut b=[0u8;8];
+    for j in 0..8 {b[j]=buf[offset*8+j];}
+    f64::from_le_bytes(b)
+}
+
+fn send(s: &[f64;surface::LEN]) -> bool {
+    let mut b=[0u8;BYTES];
+    for i in 0..surface::LEN {
+        let v=s[i].to_le_bytes();
+        for j in 0..8 {b[i*8+j]=v[j];}
+    }
+    let mut at=0;
+    while at<BYTES {
+        let n=unsafe {os::write(1,b.as_ptr().add(at),BYTES-at)};
+        if n<=0 {return false;}
+        at+=n as usize;
+    }
+    true
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut grid=[0.0f64;surface::COUNT];
+    let mut buf=[0u8;WIDTH];
+    let mut at=0;
+    while at<surface::COUNT {
+        let mut i=0;
+        while i<WIDTH {
+            let n=unsafe {os::read(0,buf.as_mut_ptr().add(i),WIDTH-i)};
+            if n<=0 {return 1;}
+            i+=n as usize;
+        }
+        for j in 0..surface::N {
+            let x=number(&buf,j);
+            if !(x>=-100000.0 && x<=100000.0) {return 2;}
+            grid[at+j]=x;
+        }
+        at+=surface::N;
+    }
+    if grid[0]!=0.25 || !(grid[surface::N-1]>=6.5) {return 2;}
+    for j in 1..surface::N {
+        if !(grid[j]>grid[j-1]) {return 2;}
+    }
+    loop {
+        let mut i=0;
+        while i<BYTES {
+            let n=unsafe {os::read(0,buf.as_mut_ptr().add(i),BYTES-i)};
+            if n==0 && i==0 {return 0;}
+            if n<=0 {return 1;}
+            i+=n as usize;
+        }
+        let mut s=[0.0f64;surface::LEN];
+        for j in 0..surface::LEN {s[j]=number(&buf,j);}
+        if !(s[19]>=1.0 && s[19]<=100000.0) {return 2;}
+        let mut repeat=s[19];
+        if !surface::whole(repeat) {return 2;}
+        while repeat>0.0 {
+            repeat-=1.0;
+            if !surface::advance(&mut s,&grid) {return 3;}
+            if !send(&s) {return 4;}
+        }
+    }
+}
