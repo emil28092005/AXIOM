@@ -1,0 +1,120 @@
+// Natural units c = 1. Four-vectors (E, px, py, pz), all components in eV.
+// No rate for gamma gamma -> p pbar is inferred from elementary QED.
+pub const LEN: usize = 24;
+const ME: f64 = 510998.95069;
+const MP: f64 = 938272089.43;
+const B: f64 = 13.598434599702;
+const MH: f64 = (MP + ME) - B;
+
+fn square(x: f64) -> f64 { x*x }
+fn bounded(x: f64, y: f64) -> bool { x >= -y && x <= y }
+
+fn root(x: f64) -> f64 {
+    // Arguments have been checked and are finite and non-negative.
+    if x == 0.0 {return 0.0;}
+    let mut t = x;
+    let mut scale = 1.0;
+    while t > 4.0 { t *= 0.25; scale *= 2.0; }
+    while t < 1.0 { t *= 4.0; scale *= 0.5; }
+    let mut r = 1.5;
+    for _k in 0..7 { r = 0.5*(r+t/r); }
+    scale*r
+}
+
+fn dot(a: &[f64;4], b: &[f64;4]) -> f64 { a[1]*b[1]+a[2]*b[2]+a[3]*b[3] }
+
+fn shell(p: &[f64;4], m: f64) -> bool {
+    let e = p[0];
+    e > 0.0 && e <= 1.0e10 && e >= m &&
+        bounded((e-m)*(e+m)-dot(p,p), 2.0e-13*e*e)
+}
+
+fn sum(a: &[f64;4], b: &[f64;4]) -> [f64;4] {
+    [a[0]+b[0], a[1]+b[1], a[2]+b[2], a[3]+b[3]]
+}
+
+fn boost(p: &[f64;4], frame: &[f64;4], w: f64, sign: f64) -> [f64;4] {
+    let proj = sign*dot(p,frame);
+    let mut out = [0.0;4];
+    out[0] = (frame[0]*p[0]+proj)/w;
+    let a = sign*(p[0]+proj/(frame[0]+w))/w;
+    for i in 1..4 { out[i]=p[i]+a*frame[i]; }
+    out
+}
+
+// Unpolarized Breit-Wheeler differential cross section d sigma / d cos(theta*)
+// in square metres. theta* is measured in the photon centre-of-momentum frame.
+fn angular(mu: f64, beta: f64, w: f64) -> f64 {
+    let k = beta*mu;
+    let a = 1.0-k;
+    let b = 1.0+k;
+    let t = square(2.0*ME/w)*(1.0/a+1.0/b);
+    let f = a/b+b/a+t*(2.0-t);
+    let re = 2.8179403205e-15;
+    3.141592653589793*square(re*ME/w)*beta*f
+}
+
+fn store(s: &mut [f64;LEN], a: &[f64;4], b: &[f64;4]) {
+    for i in 0..4 { s[12+i]=a[i]; s[16+i]=b[i]; }
+}
+
+fn produce(s: &mut [f64;LEN], a: &[f64;4], b: &[f64;4], dir: &[f64;4], mass: f64) -> bool {
+    if !shell(a,0.0) || !shell(b,0.0) {return false;}
+    let total = sum(a,b);
+    let w2 = 2.0*(a[0]*b[0]-dot(a,b));
+    let limit = 4.0*mass*mass;
+    if !(w2>limit && w2<=4.0e20) {return false;}
+    let w = root(w2);
+    if total[0]>1000.0*w {return false;}
+    let rest = boost(a,&total,w,-1.0);
+    let mu = dot(&rest,dir)*2.0/w;
+    if !bounded(mu,1.000000001) {return false;}
+    let p = 0.5*root(w2-limit);
+    let k = [0.5*w,p*dir[1],p*dir[2],p*dir[3]];
+    let l = [0.5*w,-k[1],-k[2],-k[3]];
+    let first = boost(&k,&total,w,1.0);
+    let other = boost(&l,&total,w,1.0);
+    store(s,&first,&other);
+    s[20]=w;
+    s[21]=2.0*p/w;
+    s[22]=mu;
+    s[23]=if mass==ME {angular(mu,s[21],w)} else {0.0};
+    true
+}
+
+fn combine(s: &mut [f64;LEN], p: &[f64;4], e: &[f64;4], dir: &[f64;4]) -> bool {
+    if !shell(p,MP) || !shell(e,ME) {return false;}
+    let sum_pe = sum(p,e);
+    let mut d2 = 0.0;
+    for i in 1..4 { d2+=square(p[i]/MP-e[i]/ME); }
+    // 2(gamma_rel-1), accurate for nearly co-moving reactants.
+    let rel = d2-square(p[0]/MP-e[0]/ME);
+    if !(rel>=-1.0e-21 && rel<=1.0e-2) {return false;}
+    let extra = if rel<=0.0 {0.0} else {MP*ME*rel};
+    let w = root(square(MP+ME)+extra);
+    let light = (extra+B*(MP+ME+MH))/(2.0*(sum_pe[0]-dot(&sum_pe,dir)));
+    if !(light>0.0 && light<1.0e7) {return false;}
+    let mut photon = [0.0;4];
+    let mut atom = [0.0;4];
+    for i in 0..4 {
+        photon[i]=light*dir[i];
+        atom[i]=sum_pe[i]-photon[i];
+    }
+    store(s,&atom,&photon);
+    s[20]=w;
+    s[21]=extra/(w+MP+ME);
+    s[22]=light;
+    s[23]=0.0;
+    true
+}
+
+pub fn run(s: &mut [f64;LEN]) -> bool {
+    let a = [s[1],s[2],s[3],s[4]];
+    let b = [s[5],s[6],s[7],s[8]];
+    let n = [1.0,s[9],s[10],s[11]];
+    if !bounded(dot(&n,&n)-1.0,1.0e-12) {return false;}
+    if s[0]==1.0 {return produce(s,&a,&b,&n,ME);}
+    if s[0]==2.0 {return produce(s,&a,&b,&n,MP);}
+    if s[0]==3.0 {return combine(s,&a,&b,&n);}
+    false
+}

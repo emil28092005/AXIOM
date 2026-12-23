@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -eu
+root=$(cd "$(dirname "$0")" && pwd)
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+case "${1:-}" in
+  --light|--triad) exec "$root/thermal/open.sh" "$@" ;;
+  --photons) shift; exec python3 -B "$root/light/experiment.py" "$@" ;;
+  --recombine) shift; exec python3 -B "$root/triad/motion.py" "$@" ;;
+  --wave3) shift; exec "$root/triad/wave/run.sh" "$@" ;;
+  --help)
+    cat <<'AX_HELP'
+./LIGHT [--game]              Три варианта удара
+./AXIOM --triad               Лаборатория с картой и волновыми пакетами
+./AXIOM --triad --wave        Просмотр записей квантового опыта
+./AXIOM --photons --help      Опыт из 12 фотонов
+./AXIOM --recombine --help    Молекулярная динамика
+./AXIOM --wave3 --help        Параметры самостоятельного расчёта на Vulkan
+AX_HELP
+    ;;
+  *) exec "$root/thermal/open.sh" --light "$@" ;;
+esac

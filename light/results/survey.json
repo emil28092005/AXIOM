@@ -1,0 +1,24 @@
+{
+  "histories": 3570,
+  "origins": 10,
+  "shifts": 357,
+  "surfaces": {
+    "cc-pvdz": {
+      "12": 537,
+      "23": 537,
+      "free": 2496,
+      "pending": 0
+    },
+    "cc-pvtz": {
+      "12": 541,
+      "23": 541,
+      "free": 2488,
+      "pending": 0
+    }
+  },
+  "entrance_binary64_exact": 3570,
+  "trajectory_matches": 7140,
+  "max_balance_eV": 3.82e-68,
+  "max_miss_A": 5.0000000000000005e-67,
+  "max_native_eV": 2.384185791015625e-07
+}

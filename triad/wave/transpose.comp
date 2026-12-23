@@ -1,0 +1,19 @@
+#version 450
+#extension GL_ARB_gpu_shader_fp64 : require
+
+layout(local_size_x=16,local_size_y=16) in;
+layout(constant_id=0) const uint N=1024u;
+layout(set=0, binding=0, std430) buffer First { dvec2 a[]; };
+layout(set=0, binding=1, std430) buffer Second { dvec2 b[]; };
+layout(push_constant) uniform Direction { uint reverse; };
+shared dvec2 tile[16][17];
+void main() {
+    uvec2 p=gl_LocalInvocationID.xy;
+    uint source=gl_GlobalInvocationID.x+N*gl_GlobalInvocationID.y;
+    tile[p.y][p.x]=reverse==0u ? a[source] : b[source];
+    barrier();
+    uvec2 q=gl_WorkGroupID.yx*16u+p;
+    uint dest=q.x+N*q.y;
+    if(reverse==0u) b[dest]=tile[p.x][p.y];
+    else a[dest]=tile[p.x][p.y];
+}
