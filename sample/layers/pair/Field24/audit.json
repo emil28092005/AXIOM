@@ -1,0 +1,89 @@
+{
+  "photons": 192,
+  "radiation_eV": 2751.08726556375,
+  "molar_cm3": 22.916110580087544,
+  "density_kg_m3": 87.95777352424959,
+  "bulk_MPa": 148.74113083009865,
+  "states": [
+    {
+      "stage": "quench",
+      "step": 600,
+      "temperature_K": 9.0,
+      "slices": 1,
+      "box_A": [
+        13.020781117430834,
+        11.276327224811832,
+        15.947134895085856
+      ],
+      "sequence_y": "ABCBCB",
+      "fcc": 32,
+      "hcp": 64,
+      "other": 0,
+      "slice_fcc": 32.0,
+      "slice_hcp": 64.0,
+      "rms_path_A": 0.0,
+      "peak_centroids": 0.9498712393513402,
+      "peak_slices": 0.9498712393513402
+    },
+    {
+      "stage": "quantum",
+      "step": 1000,
+      "temperature_K": 21.0,
+      "slices": 16,
+      "box_A": [
+        14.216569287484534,
+        12.311910157623242,
+        17.41167032362986
+      ],
+      "sequence_y": "ACABAB",
+      "fcc": 9,
+      "hcp": 25,
+      "other": 62,
+      "slice_fcc": 0.6875,
+      "slice_hcp": 1.875,
+      "rms_path_A": 0.4463869728039714,
+      "peak_centroids": 0.798000444006448,
+      "peak_slices": 0.5889533516887036
+    },
+    {
+      "stage": "hot",
+      "step": 900,
+      "temperature_K": 60.0,
+      "slices": 16,
+      "box_A": [
+        14.216569287484534,
+        12.311910157623242,
+        17.41167032362986
+      ],
+      "sequence_y": null,
+      "fcc": 0,
+      "hcp": 0,
+      "other": 96,
+      "slice_fcc": 0.0,
+      "slice_hcp": 0.0,
+      "rms_path_A": 0.30250474259338506,
+      "peak_centroids": 0.09285325846544155,
+      "peak_slices": 0.08120328957070207
+    },
+    {
+      "stage": "4K",
+      "step": 1400,
+      "temperature_K": 4.2,
+      "slices": 256,
+      "box_A": [
+        15.064251565751814,
+        13.04602454494059,
+        18.449864846507268
+      ],
+      "sequence_y": "ACABAB",
+      "fcc": 32,
+      "hcp": 64,
+      "other": 0,
+      "slice_fcc": 0.70703125,
+      "slice_hcp": 1.1796875,
+      "rms_path_A": 0.6530270255428027,
+      "peak_centroids": 0.9204193707299292,
+      "peak_slices": 0.5205199890296496
+    }
+  ]
+}

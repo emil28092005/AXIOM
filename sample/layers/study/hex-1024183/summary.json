@@ -1,0 +1,11 @@
+{
+  "molecules": 96, "pressure_MPa": 0.101325, "slices": 256, "temperature_K": 4.2,
+  "volume_A3": 3646.13863687232, "variance_A6": 1061.08890952804, "molar_cm3": 22.8724584392913,
+  "density_kg_m3": 88.125641142162, "bulk_MPa": 199.257178113495, "compression_m_s": 1503.68145281308,
+  "states": [
+    {"stage": "quench", "sequence": "ABABAB", "fcc": 0, "hcp": 96, "slice_fcc": 0, "slice_hcp": 96, "max_wave": [0, 0, 6], "peak_centroids": 0.940036849351952, "peak_slices": 0.940036849351952, "rms_path_A": 0},
+    {"stage": "quantum", "sequence": "ABABAB", "fcc": 0, "hcp": 44, "slice_fcc": 0, "slice_hcp": 5.4375, "max_wave": [0, 0, 6], "peak_centroids": 0.704127855408812, "peak_slices": 0.505594448753829, "rms_path_A": 0.434699655382898},
+    {"stage": "hot", "sequence": "------", "fcc": 0, "hcp": 0, "slice_fcc": 0, "slice_hcp": 0, "max_wave": [1, 0, -6], "peak_centroids": 0.196892682886098, "peak_slices": 0.17071321175143, "rms_path_A": 0.3066459248541},
+    {"stage": "4K", "sequence": "ABABAB", "fcc": 0, "hcp": 96, "slice_fcc": 0, "slice_hcp": 2.640625, "max_wave": [0, 0, 6], "peak_centroids": 0.936343059336993, "peak_slices": 0.544168552616079, "rms_path_A": 0.635071658629051}
+  ]
+}

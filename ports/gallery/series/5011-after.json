@@ -1,0 +1,22 @@
+{
+  "name": "5011-after",
+  "seed": 5011,
+  "field": 24,
+  "layers9": "ACACAC",
+  "layers4": "ACBACB",
+  "hcp": 0,
+  "fcc": 96,
+  "hcp_slice": 0.00390625,
+  "fcc_slice": 1.37890625,
+  "density": 87.8626998951182,
+  "wave": [
+    4,
+    2,
+    -2
+  ],
+  "peak": 0.910202684391759,
+  "glb_sha256": "464fe16c86ab929f5bdc16e9fd53a479e5e0dbdd0a514fd74345f9791d81ff81",
+  "axp_sha256": "2e078156c5b1c618aad938d4de908c8c6d6f3908a0af5ce3e599392663439219",
+  "cna_sha256": "e79ef932a90f0e9c5d85f77d99be354f41ceedc48caad85c59d4966362bc703a",
+  "drive_sha256": "abe13b667ec2dcdb6c53192ff54b4f253f020ee367ef5de2105e3def61b40ec5"
+}

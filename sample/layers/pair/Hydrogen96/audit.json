@@ -1,0 +1,89 @@
+{
+  "photons": 192,
+  "radiation_eV": 2751.08726556375,
+  "molar_cm3": 23.742059273540097,
+  "density_kg_m3": 84.89786169080915,
+  "bulk_MPa": 182.7110394102899,
+  "states": [
+    {
+      "stage": "quench",
+      "step": 600,
+      "temperature_K": 9.0,
+      "slices": 1,
+      "box_A": [
+        13.020781117430834,
+        11.276327224811832,
+        15.947134895085856
+      ],
+      "sequence_y": null,
+      "fcc": 0,
+      "hcp": 1,
+      "other": 95,
+      "slice_fcc": 0.0,
+      "slice_hcp": 1.0,
+      "rms_path_A": 0.0,
+      "peak_centroids": 0.2845971029547732,
+      "peak_slices": 0.2845971029547732
+    },
+    {
+      "stage": "quantum",
+      "step": 1000,
+      "temperature_K": 21.0,
+      "slices": 16,
+      "box_A": [
+        14.216569287484534,
+        12.311910157623242,
+        17.41167032362986
+      ],
+      "sequence_y": null,
+      "fcc": 1,
+      "hcp": 1,
+      "other": 94,
+      "slice_fcc": 0.0,
+      "slice_hcp": 0.25,
+      "rms_path_A": 0.42695743701237715,
+      "peak_centroids": 0.3322171062796347,
+      "peak_slices": 0.254156460229316
+    },
+    {
+      "stage": "hot",
+      "step": 900,
+      "temperature_K": 60.0,
+      "slices": 16,
+      "box_A": [
+        14.216569287484534,
+        12.311910157623242,
+        17.41167032362986
+      ],
+      "sequence_y": null,
+      "fcc": 0,
+      "hcp": 0,
+      "other": 96,
+      "slice_fcc": 0.0,
+      "slice_hcp": 0.0,
+      "rms_path_A": 0.30084503052988293,
+      "peak_centroids": 0.0974690260865965,
+      "peak_slices": 0.0888868177122829
+    },
+    {
+      "stage": "4K",
+      "step": 1400,
+      "temperature_K": 4.2,
+      "slices": 256,
+      "box_A": [
+        15.19604434598286,
+        13.16016044065604,
+        18.61127737818161
+      ],
+      "sequence_y": null,
+      "fcc": 16,
+      "hcp": 7,
+      "other": 73,
+      "slice_fcc": 0.11328125,
+      "slice_hcp": 0.07421875,
+      "rms_path_A": 0.6816529855447857,
+      "peak_centroids": 0.867239701444922,
+      "peak_slices": 0.47502006921624357
+    }
+  ]
+}
