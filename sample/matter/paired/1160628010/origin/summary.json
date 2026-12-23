@@ -1,0 +1,148 @@
+{
+  "protons": 64,
+  "electrons": 64,
+  "photons": 64,
+  "molecules": 32,
+  "radiation_eV": 920.8215532798501,
+  "thermal_exchange_eV": -141.93393072369997,
+  "max_cell_isolated_drift_eV": 0.0001629458547434126,
+  "cluster": {
+    "molecules": 4,
+    "energy_K": -27.556857873684827,
+    "block_sem_K": 0.06039730521378653,
+    "mean_distance_A": 4.9059820049740415
+  },
+  "bulk": {
+    "seed": 1160628010,
+    "beads": 16,
+    "number_density_A3": 0.0315,
+    "fcc_initial": false,
+    "samples": {
+      "joined": {
+        "temperature_K": 60.0,
+        "bragg": 0.03332523736866069,
+        "q6": 0.09976280047069647,
+        "energy_per_molecule_K": -65.22609598503217,
+        "radius_A": 1.071300951173226e-15
+      },
+      "crystal": {
+        "temperature_K": 21.0,
+        "bragg": 0.019784047418811075,
+        "q6": 0.24120262586137586,
+        "energy_per_molecule_K": -76.5446510308815,
+        "radius_A": 0.4266989847508097,
+        "last_ten": {
+          "bragg": 0.018122442688559497,
+          "q6": 0.2830969774078892
+        },
+        "fcc_signal": false
+      },
+      "heated": {
+        "temperature_K": 60.0,
+        "bragg": 0.018530812161764065,
+        "q6": 0.07364775724858792,
+        "energy_per_molecule_K": -5.48625434868201,
+        "radius_A": 0.2775628887693666,
+        "last_ten": {
+          "bragg": 0.05404308350796778,
+          "q6": 0.1286515685194856
+        },
+        "fcc_signal": false
+      }
+    },
+    "controller": {
+      "cycles": 1,
+      "limit": 1,
+      "confirmed": false,
+      "cold_sweeps": 2300
+    },
+    "actual_schedule_csv": "growth.csv",
+    "base_schedule_K_sweeps": [
+      [
+        60,
+        250
+      ],
+      [
+        35,
+        550
+      ],
+      [
+        27,
+        1000
+      ],
+      [
+        21,
+        500
+      ],
+      [
+        60,
+        900
+      ]
+    ]
+  },
+  "motion": {
+    "dt_fs": 0.25,
+    "steps": 26000,
+    "gap_A": 2.4,
+    "initial_box_A": 16.592,
+    "final_box_A": 10.052632548388717,
+    "bath_K": 60,
+    "tau_fs": 80.0,
+    "duration_fs": 6500.0,
+    "isolated_fs": 500,
+    "interval_fs": 25,
+    "initial_K": 273.76845800885985,
+    "final_K": 58.78016942787683,
+    "heat_eV": -1.3084555616193234,
+    "work_eV": 0.061197447263204946,
+    "max_drift_eV": 3.814729353068813e-06,
+    "max_free_drift_eV": 1.4936103738261153e-06,
+    "max_momentum_error_u_A_fs": 2.191822940277825e-15,
+    "projection_max_error_A": 0.0,
+    "projection_potential_error_eV": 8.881784197001252e-16
+  },
+  "cell_seeds": [
+    {
+      "gas": 1961664502389189,
+      "md": 1437098303253635
+    },
+    {
+      "gas": 403725752111941,
+      "md": 3116021763511685
+    },
+    {
+      "gas": 1547306134093610,
+      "md": 429944065899854
+    },
+    {
+      "gas": 2593350909037599,
+      "md": 3303790302594532
+    },
+    {
+      "gas": 1548392911118051,
+      "md": 1866589342214806
+    },
+    {
+      "gas": 328365750389366,
+      "md": 531509697903455
+    },
+    {
+      "gas": 260361073855273,
+      "md": 4063546726526376
+    },
+    {
+      "gas": 2861580914713978,
+      "md": 1788103687678548
+    }
+  ],
+  "cell_intervals": [
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    1,
+    2
+  ]
+}

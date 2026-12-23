@@ -1,0 +1,91 @@
+{
+  "protons": 64,
+  "electrons": 64,
+  "photons": 64,
+  "molecules": 32,
+  "radiation_eV": 926.290346203884,
+  "thermal_exchange_eV": -140.73513999078466,
+  "max_cell_isolated_drift_eV": 7.740805474298895e-05,
+  "cluster": {
+    "molecules": 4,
+    "energy_K": -27.556857873684827,
+    "block_sem_K": 0.06039730521378653,
+    "mean_distance_A": 4.9059820049740415
+  },
+  "bulk": {
+    "seed": 9,
+    "beads": 64,
+    "number_density_A3": 0.0315,
+    "fcc_initial": false,
+    "schedule_K_sweeps": [
+      [
+        60,
+        250
+      ],
+      [
+        35,
+        550
+      ],
+      [
+        27,
+        1000
+      ],
+      [
+        21,
+        500
+      ],
+      [
+        60,
+        900
+      ]
+    ],
+    "samples": {
+      "random": {
+        "temperature_K": 60.0,
+        "bragg": 0.023444250791354593,
+        "q6": 0.07336183462256365,
+        "energy_per_molecule_K": 148.33723887937475,
+        "radius_A": 4.754583421923597e-15
+      },
+      "crystal": {
+        "temperature_K": 21.0,
+        "bragg": 0.6437299895753746,
+        "q6": 0.5026186027445968,
+        "energy_per_molecule_K": -75.79311884507625,
+        "radius_A": 0.4285546932088334,
+        "last_ten": {
+          "bragg": 0.6229165735730429,
+          "q6": 0.49571243438875645
+        },
+        "fcc_signal": true
+      },
+      "heated": {
+        "temperature_K": 60.0,
+        "bragg": 0.017643362361464552,
+        "q6": 0.1454866846378902,
+        "energy_per_molecule_K": 9.624667110045678,
+        "radius_A": 0.2947821190083297,
+        "last_ten": {
+          "bragg": 0.0447519796484025,
+          "q6": 0.10816692632016123
+        },
+        "fcc_signal": false
+      }
+    }
+  },
+  "expanded": {
+    "temperature_K": 4.2,
+    "beads": 256,
+    "bragg": 0.5405840401645674,
+    "q6": 0.5464114152264258,
+    "pressure_MPa": 0.101325,
+    "molar_cm3": 22.903530370825305,
+    "density_kg_m3": 88.00608604110877,
+    "bulk_MPa": 196.70798167489323,
+    "measured_sweeps": 1000
+  },
+  "echo": {
+    "compression_speed_m_s": 1495.046283787246,
+    "error_mm": 0.018451235786343025
+  }
+}

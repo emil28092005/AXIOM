@@ -1,0 +1,21 @@
+{
+  "dt_fs": 0.25,
+  "steps": 26000,
+  "gap_A": 2.4,
+  "initial_box_A": 16.592,
+  "final_box_A": 10.052632548388717,
+  "bath_K": 60,
+  "tau_fs": 80.0,
+  "duration_fs": 6500.0,
+  "isolated_fs": 500,
+  "interval_fs": 25,
+  "initial_K": 284.851776650427,
+  "final_K": 64.291828970363,
+  "heat_eV": -1.3309480458989096,
+  "work_eV": 0.051641479193547085,
+  "max_drift_eV": 1.5532279429297802e-06,
+  "max_free_drift_eV": 1.19419151722866e-06,
+  "max_momentum_error_u_A_fs": 2.786957305192868e-15,
+  "projection_max_error_A": 0.0,
+  "projection_potential_error_eV": 1.0547118733938987e-15
+}

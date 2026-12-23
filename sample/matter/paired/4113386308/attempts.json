@@ -1,0 +1,13 @@
+[
+  {
+    "round": 1,
+    "temperature_K": null,
+    "stop": 24000
+  },
+  {
+    "round": 2,
+    "temperature_K": 29,
+    "first_hit": 13200,
+    "stop": 14000
+  }
+]

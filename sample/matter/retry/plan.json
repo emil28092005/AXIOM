@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "seed": 1247642655140022,
+  "echo": true,
+  "cells": null,
+  "source": "checkpoint",
+  "temperatures_K": [
+    29,
+    33,
+    37
+  ],
+  "interval": 1000,
+  "limit": 24000
+}

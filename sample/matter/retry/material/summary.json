@@ -1,0 +1,54 @@
+{
+  "procedure": {
+    "format": 1,
+    "seed": 1247642655140022,
+    "echo": true,
+    "cells": null,
+    "source": "checkpoint",
+    "temperatures_K": [
+      29,
+      33,
+      37
+    ],
+    "interval": 1000,
+    "limit": 24000
+  },
+  "selected": "round-02/37K.axq",
+  "attempts": [
+    {
+      "round": 1,
+      "temperature_K": null,
+      "stop": 24000
+    },
+    {
+      "round": 2,
+      "temperature_K": 37,
+      "first_hit": 17000,
+      "stop": 17000
+    }
+  ],
+  "checks": {
+    "bragg": 0.5673637446122101,
+    "q6": 0.4677014865585773,
+    "seed": 1247642655140022,
+    "traced": true,
+    "mean_reheated_bragg": 0.05762241990298101,
+    "mean_reheated_q6": 0.11657524540597133
+  },
+  "expanded": {
+    "temperature_K": 4.2,
+    "beads": 256,
+    "bragg": 0.5304382273693216,
+    "q6": 0.5346481173535178,
+    "pressure_MPa": 0.101325,
+    "molar_cm3": 22.7973354389473,
+    "density_kg_m3": 88.41603747324058,
+    "bulk_MPa": 222.93729607141975,
+    "measured_sweeps": 1000
+  },
+  "echo": {
+    "compression_speed_m_s": 1587.909843990217,
+    "error_mm": 0.01755015199021987
+  },
+  "verified": true
+}

@@ -1,0 +1,76 @@
+{
+  "protons": 64,
+  "electrons": 64,
+  "photons": 64,
+  "molecules": 32,
+  "radiation_eV": 926.290346203884,
+  "thermal_exchange_eV": -140.73513999078466,
+  "max_cell_isolated_drift_eV": 7.740805474298895e-05,
+  "cluster": {
+    "molecules": 4,
+    "energy_K": -27.556857873684827,
+    "block_sem_K": 0.06039730521378653,
+    "mean_distance_A": 4.9059820049740415
+  },
+  "bulk": {
+    "seed": 7,
+    "beads": 16,
+    "number_density_A3": 0.0315,
+    "fcc_initial": false,
+    "schedule_K_sweeps": [
+      [
+        60,
+        250
+      ],
+      [
+        35,
+        550
+      ],
+      [
+        27,
+        1000
+      ],
+      [
+        21,
+        500
+      ],
+      [
+        60,
+        900
+      ]
+    ],
+    "samples": {
+      "random": {
+        "temperature_K": 60.0,
+        "bragg": 0.014918012926864,
+        "q6": 0.055536472293297084,
+        "energy_per_molecule_K": 184.59342633796172,
+        "radius_A": 1.018837051805657e-15
+      },
+      "crystal": {
+        "temperature_K": 21.0,
+        "bragg": 0.6316216038096448,
+        "q6": 0.504977784503664,
+        "energy_per_molecule_K": -87.9929786528008,
+        "radius_A": 0.43943662504595427,
+        "last_ten": {
+          "bragg": 0.6136101119699154,
+          "q6": 0.4882913997924146
+        },
+        "fcc_signal": true
+      },
+      "heated": {
+        "temperature_K": 60.0,
+        "bragg": 0.030851229997696576,
+        "q6": 0.08798277107512038,
+        "energy_per_molecule_K": 40.26529313223965,
+        "radius_A": 0.2814912108500416,
+        "last_ten": {
+          "bragg": 0.05534108157691088,
+          "q6": 0.1130030232065551
+        },
+        "fcc_signal": false
+      }
+    }
+  }
+}

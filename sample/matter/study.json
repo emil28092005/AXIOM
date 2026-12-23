@@ -1,0 +1,8 @@
+{
+  "runs": 6,
+  "warmup": 800,
+  "measurements": 320,
+  "width": 0.042,
+  "temperature_K": 4.2,
+  "format": 1
+}

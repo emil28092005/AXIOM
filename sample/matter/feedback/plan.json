@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "seed": 975,
+  "echo": true,
+  "cells": null,
+  "source": "checkpoint",
+  "handoff": "motion",
+  "temperatures_K": [
+    29,
+    33,
+    37
+  ],
+  "interval": 1000,
+  "limit": 24000
+}
