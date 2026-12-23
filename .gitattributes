@@ -1,0 +1,33 @@
+* text=auto
+*.sh text eol=lf
+AXIOM text eol=lf
+START text eol=lf
+LIGHT text eol=lf
+*.py text eol=lf
+*.gd text eol=lf
+*.md text eol=lf
+*.rt text eol=lf
+*.rs text eol=lf
+# Keep numerical records byte-for-byte identical, including CRLF and CRCs.
+*.csv -text
+*.jsonl -text
+*.xyz -text
+*.bin binary
+*.ax? binary
+*.axtv binary
+*.axiom binary
+*.glb binary
+*.png binary
+*.webp binary
+*.mp4 binary
+*.zip binary
+*.tar.gz binary
+*.so* binary
+/bin/*-rt binary
+/vendor/** linguist-vendored
+/notices/** linguist-vendored
+/sample/** linguist-generated
+**/results/** linguist-generated
+/triad/data/** linguist-generated
+/ports/gallery/native/starts/** linguist-generated
+/thermal/free/quantum/** linguist-generated
